@@ -1,0 +1,3 @@
+# 검색 방식 비교(app/summary/search_eval.py)에만 쓰는 의존성. 서비스 실행에는 필요 없다.
+# GPU를 쓰려면 torch를 먼저 CUDA 빌드로 설치한다(예: --index-url https://download.pytorch.org/whl/cu124).
+sentence-transformers==5.1.1
