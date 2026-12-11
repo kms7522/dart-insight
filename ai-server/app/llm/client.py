@@ -193,6 +193,10 @@ class LlmClient:
         if task_model and request.model is None:
             # 작업별 모델(ADR-0059). 호출 기록에는 실제로 부른 모델이 남는다
             request = replace(request, model=task_model)
+        task_effort = self.settings.task_efforts.get(request.task)
+        if task_effort and request.reasoning_effort is None:
+            # 작업별 추론 강도(ADR-0071). 생각을 줄여도 되는 작업(답 쓰기)만 낮춘다
+            request = replace(request, reasoning_effort=task_effort)
         retries = self.settings.max_output_retries
         if max_output_retries is not None:
             retries = min(max(max_output_retries, 0), retries)

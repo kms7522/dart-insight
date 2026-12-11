@@ -460,6 +460,23 @@ def test_claude_omits_output_config_without_schema_or_effort() -> None:
     assert "output_config" not in fake.messages.calls[0]
 
 
+def test_claude_request_effort_overrides_provider_effort() -> None:
+    p, fake = claude(claude_response("{}"), reasoning_effort="medium")
+
+    p.complete(replace(REQUEST, reasoning_effort="low"), 10.0)
+
+    # 작업별 추론 강도(ADR-0071)가 제공자 설정값보다 앞선다
+    assert fake.messages.calls[0]["output_config"]["effort"] == "low"
+
+
+def test_openai_request_effort_overrides_provider_effort() -> None:
+    p, fake = provider(response(text_part("{}")), reasoning_effort="high")
+
+    p.complete(replace(REQUEST, reasoning_effort="low"), 10.0)
+
+    assert fake.responses.calls[0]["reasoning"] == {"effort": "low"}
+
+
 def test_claude_sends_reasoning_effort_as_output_config_effort() -> None:
     p, fake = claude(claude_response("{}"), reasoning_effort="low")
 

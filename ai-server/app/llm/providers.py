@@ -41,6 +41,8 @@ class LlmRequest:
         비우면 설정값이다(ADR-0057).
     model: 이 요청에만 쓰는 모델(작업별 모델, ADR-0059). LlmClient가 채우고,
         비우면 제공자의 모델이다.
+    reasoning_effort: 이 요청에만 쓰는 추론 강도(작업별 추론 강도, ADR-0071). LlmClient가 채우고,
+        비우면 제공자의 설정값이다.
     user_cache_prefix: `user` 앞에서 이 글자 수까지는 요청마다 똑같은 부분이다(예: Tool 목록).
         블록 단위로 캐시하는 제공자(Anthropic)가 여기에 캐시 지점을 둔다. 0이면 시스템 프롬프트만
         캐시한다. 앞부분 그대로를 자동으로 캐시하는 제공자(OpenAI)는 쓰지 않는다(#633).
@@ -59,6 +61,7 @@ class LlmRequest:
     timeout_seconds: float | None = None
     total_timeout_seconds: float | None = None
     model: str | None = None
+    reasoning_effort: str | None = None
     user_cache_prefix: int = 0
 
 
@@ -231,8 +234,9 @@ class OpenAIProvider:
                     "strict": True,
                 }
             }
-        if self._reasoning_effort:
-            params["reasoning"] = {"effort": self._reasoning_effort}
+        effort = request.reasoning_effort or self._reasoning_effort
+        if effort:
+            params["reasoning"] = {"effort": effort}
         client = self._openai()
         try:
             response = client.with_options(timeout=timeout_seconds).responses.create(**params)
@@ -386,8 +390,9 @@ class AnthropicProvider:
                     _optional_fields(schema),
                     _union_fields(schema),
                 )
-        if self._reasoning_effort:
-            output_config["effort"] = self._reasoning_effort
+        effort = request.reasoning_effort or self._reasoning_effort
+        if effort:
+            output_config["effort"] = effort
         if output_config:
             params["output_config"] = output_config
         if model in ANTHROPIC_FALLBACK_MODELS:

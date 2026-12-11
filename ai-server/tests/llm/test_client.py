@@ -369,6 +369,37 @@ def test_task_without_task_model_keeps_provider_model() -> None:
     assert provider.requests[0].model is None
 
 
+def test_task_effort_is_sent_on_request_only_for_that_task() -> None:
+    provider = FakeProvider(script=[{"answer": "됨"}, {"answer": "됨"}])
+    settings = replace(SETTINGS, task_efforts={"test": "low"})
+    llm = LlmClient(provider, settings, sleep=lambda _: None)
+
+    llm.generate(REQUEST, need_answer)
+    llm.generate(replace(REQUEST, task="other"), need_answer)
+
+    # 작업별 추론 강도(ADR-0071)는 그 작업의 요청에만 실리고, 다른 작업은 제공자 설정값이다
+    assert provider.requests[0].reasoning_effort == "low"
+    assert provider.requests[1].reasoning_effort is None
+
+
+def test_task_efforts_come_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    monkeypatch.delenv("LLM_TASK_EFFORTS", raising=False)
+    assert load_llm_settings().task_efforts == {}
+
+    monkeypatch.setenv("LLM_TASK_EFFORTS", " agent_answer = LOW , answer=low ")
+    assert load_llm_settings().task_efforts == {"agent_answer": "low", "answer": "low"}
+
+    monkeypatch.setenv("LLM_TASK_EFFORTS", "agent_answer")
+    with pytest.raises(ValueError):
+        load_llm_settings()
+
+    # 가짜 제공자는 작업별 추론 강도를 쓰지 않는다
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+    monkeypatch.setenv("LLM_TASK_EFFORTS", "agent_answer=low")
+    assert load_llm_settings().task_efforts == {}
+
+
 def test_task_models_come_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     monkeypatch.delenv("LLM_TASK_MODELS", raising=False)

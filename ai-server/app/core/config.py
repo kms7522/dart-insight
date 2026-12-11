@@ -32,6 +32,8 @@ class LlmSettings:
     total_timeout_seconds: 요청 하나(재시도·다시 생성 포함)에 쓰는 전체 시간.
         backend의 AI 서버 응답 대기 시간(180초)보다 짧아야 호출 기록이 backend에 돌아간다.
     task_models: 작업(task) → 모델 ID. 여기 있는 작업은 model 대신 이 모델로 부른다(ADR-0059).
+    task_efforts: 작업(task) → 추론 강도. 여기 있는 작업은 reasoning_effort 대신 이 값으로
+        부른다(ADR-0071). 예: 답 쓰기만 low, Tool 고르기는 모델 기본값.
     """
 
     provider: str = ""
@@ -43,10 +45,11 @@ class LlmSettings:
     max_output_retries: int = 2
     total_timeout_seconds: float = 120.0
     task_models: dict[str, str] = field(default_factory=dict)
+    task_efforts: dict[str, str] = field(default_factory=dict)
 
 
-def parse_task_models(raw: str) -> dict[str, str]:
-    """`task=모델`을 쉼표로 이은 글자를 읽는다. 형식이 틀리면 서버를 띄울 때 ValueError."""
+def parse_task_models(raw: str, name: str = "LLM_TASK_MODELS") -> dict[str, str]:
+    """`task=값`을 쉼표로 이은 글자를 읽는다. 형식이 틀리면 서버를 띄울 때 ValueError."""
     models: dict[str, str] = {}
     for part in raw.split(","):
         part = part.strip()
@@ -54,7 +57,7 @@ def parse_task_models(raw: str) -> dict[str, str]:
             continue
         task, sep, model = part.partition("=")
         if not sep or not task.strip() or not model.strip():
-            raise ValueError(f"LLM_TASK_MODELS 형식이 틀렸습니다(task=모델): {part!r}")
+            raise ValueError(f"{name} 형식이 틀렸습니다(task=값): {part!r}")
         models[task.strip()] = model.strip()
     return models
 
@@ -77,6 +80,16 @@ def load_llm_settings() -> LlmSettings:
         if provider and provider != "fake"
         else {}
     )
+    task_efforts = (
+        {
+            task: effort.lower()
+            for task, effort in parse_task_models(
+                os.environ.get("LLM_TASK_EFFORTS", ""), "LLM_TASK_EFFORTS"
+            ).items()
+        }
+        if provider and provider != "fake"
+        else {}
+    )
     return LlmSettings(
         provider=provider,
         model=os.environ.get("LLM_MODEL", "").strip(),
@@ -87,4 +100,5 @@ def load_llm_settings() -> LlmSettings:
         max_output_retries=min(_int("LLM_MAX_OUTPUT_RETRIES", 2), 2),
         total_timeout_seconds=_float("LLM_TOTAL_TIMEOUT_SECONDS", 120.0),
         task_models=task_models,
+        task_efforts=task_efforts,
     )
